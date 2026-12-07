@@ -26,6 +26,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #tr b{font-variant-numeric:tabular-nums}
 #tc{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 #tr .tm{border-top:1px solid #ffffff22;margin-top:3px;padding-top:3px;font-weight:700}#tr .tm:first-child{border:0;margin:0;padding:0}
+#cockpit{position:fixed;inset:0;pointer-events:none;z-index:1;display:none}#cockpit svg{width:100%;height:100%}
+#zoomv{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at center,transparent 45%,#000b 78%)}
+#vlabel{top:44px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:700;color:#ff6b6b;text-shadow:0 1px 3px #000}
 #feed{top:auto;bottom:110px;right:12px;font-size:13px;text-align:right;display:flex;flex-direction:column;gap:3px}
 .fd{background:#0b0a2499;padding:3px 8px;border-radius:6px}
 #cds{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px;font-size:12px;font-weight:700}
@@ -79,28 +82,31 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #bRoll{right:36px;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 112px);width:68px;height:68px}
 #bLoop{right:130px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px);width:68px;height:68px;font-size:13px}
 #bMis{right:130px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 168px);width:68px;height:68px;font-size:11px;background:#ff4f6a66}
+#bZoom{right:224px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px);width:58px;height:58px;font-size:11px}
+#bView{right:224px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 152px);width:58px;height:58px;font-size:11px}
 #bTurn{right:36px;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 192px);width:68px;height:68px;font-size:12px}
 @media(prefers-reduced-motion:reduce){#msg,.bar i{transition:none}}
 </style></head><body>
 <div id="game"></div>
-<div id="hurt"></div><div id="lowhp"></div>
+<div id="cockpit"><svg viewBox="0 0 1000 600" preserveAspectRatio="none"><path d="M0 0H1000V40Q500 -10 0 40Z" fill="#0b0d16"/><path d="M0 0L0 600L70 600L180 40Z" fill="#0b0d16"/><path d="M1000 0L1000 600L930 600L820 40Z" fill="#0b0d16"/><path d="M0 600L0 520Q500 455 1000 520L1000 600Z" fill="#0d1120"/><path d="M180 40L70 600M820 40L930 600" stroke="#2ee6d6" stroke-opacity=".35" stroke-width="2" fill="none"/><path d="M60 530Q500 470 940 530" stroke="#2ee6d6" stroke-opacity=".4" stroke-width="2" fill="none"/></svg></div><div id="zoomv"></div><div id="hurt"></div><div id="lowhp"></div>
 <div id="hud">
   <div class="hud" id="tl"><div class="lbl">Escudo</div><div class="bar" id="hp"><i></i></div><div class="lbl">Turbo y freno</div><div class="bar" id="bst"><i></i></div><div class="lbl" id="pw" style="color:#ffd34d;min-height:18px"></div></div>
   <canvas class="hud" id="radar" width="220" height="220"></canvas>
   <div class="hud" id="tc">3:00</div>
+  <div class="hud" id="vlabel"></div>
   <div class="hud" id="tr"></div>
   <div class="hud" id="msg"></div>
   <div class="hud" id="feed"></div>
   <div class="hud" id="cds"><span id="cdR">GIRO</span><span id="cdM">MANIOBRA</span></div>
   <div class="hud" id="ret"><span id="hx"></span></div>
-  <div id="touch"><div id="stick"><div id="knob"></div></div><div class="tb" id="bFire">FUEGO</div><div class="tb" id="bBoost">TURBO</div><div class="tb" id="bRoll">GIRO</div><div class="tb" id="bLoop">LOOP</div><div class="tb" id="bTurn">VUELTA</div><div class="tb" id="bMis">ESPECIAL</div></div>
+  <div id="touch"><div id="stick"><div id="knob"></div></div><div class="tb" id="bFire">FUEGO</div><div class="tb" id="bBoost">TURBO</div><div class="tb" id="bRoll">GIRO</div><div class="tb" id="bLoop">LOOP</div><div class="tb" id="bTurn">VUELTA</div><div class="tb" id="bMis">ESPECIAL</div><div class="tb" id="bZoom">ZOOM</div><div class="tb" id="bView">VISTA</div></div>
 </div>
 <div id="overlay"><div class="card">
   <h1 id="ttl">Escuadrón Cometa</h1>
   <p id="sub">Batalla aérea todos contra todos. Contra bots o con amigos en línea. Gana quien llegue a 10 derribos o lleve más al terminar los 3 minutos.</p>
   <div id="res"></div>
-  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
-  <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
+  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
+  <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · cruceta <kbd>↑</kbd> zoom · <kbd>↓</kbd> cámara fija en enemigo · <kbd>Create</kbd> cambiar vista · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
   <p class="small" style="margin:0 0 6px">El giro evasivo rebota disparos. El loop te pone detrás de quien te persigue y la media vuelta te regresa en sentido contrario; cada uno gasta un tercio del turbo. Inclinarte cierra las curvas y frenar las cierra todavía más. Recoge esferas: verde repara, amarilla láser triple, roja misiles, azul turbo infinito, morada camuflaje y naranja minas. También hay escudo (celeste), disparo rápido (rosa) y daño doble (rojo). El escudo no se repara solo: busca la esfera verde. El giro evasivo tarda 3.5 s en recargar y el loop o la media vuelta, 5 s. Los asteroides se pueden destruir.</p>
   <label><input type="checkbox" id="inv"> Invertir eje vertical (estilo avión)</label><br>
   <label><input type="checkbox" id="hq"> Gráficos altos (resplandor y más partículas)</label><br>
@@ -109,7 +115,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="maps" id="modes"></div>
   <div class="maps" id="maps"></div>
   <button id="go">Contra bots</button></div>
-  <p class="small">Prototipo 1.5 · hasta 8 pilotos en línea · en línea se juega en el Cinturón de asteroides</p>
+  <p class="small">Prototipo 1.7 · hasta 8 pilotos en línea · en línea se juega en el Cinturón de asteroides</p>
 </div></div>
 <!--NET-->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -501,9 +507,9 @@ function drawTags(){for(const s of ships){const el=tags[s.i];const mk=s.markT>0&
 let lastLock=null,markSend=0;
 
 // --- input ---
-const keys={},stick={x:0,y:0};let fireHeld=false,boostHeld=false,inv=false,hurt=0;
+const keys={},stick={x:0,y:0};let zoomTouch=false;let fireHeld=false,boostHeld=false,inv=false,hurt=0;
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
- if(!e.repeat&&P.alive&&state==='play'){if(k==='q')tapTilt(-1);if(k==='e')tapTilt(1);if(k==='f')useSpecial(P);if(k==='z')startMan(P,'loop');if(k==='x')startMan(P,'uturn')}});
+ if(!e.repeat&&P.alive&&state==='play'){if(k==='q')tapTilt(-1);if(k==='e')tapTilt(1);if(k==='f')useSpecial(P);if(k==='z')startMan(P,'loop');if(k==='x')startMan(P,'uturn');if(k==='v')cycleView();if(k==='t')toggleTcam()}});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const K=k=>keys[k]?1:0;
@@ -518,7 +524,8 @@ const K=k=>keys[k]?1:0;
  $('bRoll').addEventListener('pointerdown',()=>{if(P.alive)doRoll(P,stick.x<0?-1:1)});
  $('bLoop').addEventListener('pointerdown',()=>startMan(P,'loop'));
  $('bTurn').addEventListener('pointerdown',()=>startMan(P,'uturn'));
- $('bMis').addEventListener('pointerdown',()=>useSpecial(P))}
+ $('bMis').addEventListener('pointerdown',()=>useSpecial(P));
+ hold('bZoom',v=>zoomTouch=v);$('bView').addEventListener('pointerdown',()=>cycleView())}
 
 // inclinar con doble toque = giro evasivo
 const lastTap={};function tapTilt(side){const t=performance.now();if(t-(lastTap[side]||0)<450){doRoll(P,side);lastTap[side]=0}else lastTap[side]=t}
@@ -653,6 +660,12 @@ function drawHud(lock){
  $('pw').textContent=[P.tri>0?'Láser triple '+Math.ceil(P.tri)+' s':'',P.tur>0?'Turbo infinito '+Math.ceil(P.tur)+' s':'',P.cam>0?'Camuflaje '+Math.ceil(P.cam)+' s':'',P.mis>0?(P.spec==='min'?'Minas: ':'Misiles: ')+P.mis:'',P.shield>0?'Escudo '+Math.ceil(P.shield):'',P.rap>0?'Disparo rápido '+Math.ceil(P.rap)+' s':'',P.dbl>0?'Daño doble '+Math.ceil(P.dbl)+' s':''].filter(Boolean).join(' · ');
  rc.fillStyle='#fff';rc.beginPath();rc.moveTo(110,100);rc.lineTo(117,118);rc.lineTo(103,118);rc.fill()}
 
+let viewMode=0,tcam=null,zoomK=1,zoomHeld=false;const camQ=new THREE.Quaternion(),cpUp=new THREE.Vector3(),cpF=new THREE.Vector3();
+try{viewMode=+(localStorage.getItem('ec-view')||0)}catch(e){}
+// vistas: 0 normal → 2 lejos → 1 cabina → 0
+function cycleView(){viewMode={0:2,2:1,1:0}[viewMode]??0;try{localStorage.setItem('ec-view',viewMode)}catch(e){}say(['Vista normal','Vista de cabina','Vista lejana'][viewMode],1);if(viewMode===1)tcam=null}
+const camFar=()=>viewMode===2?1.85:1;
+function toggleTcam(){if(tcam){tcam=null;say('Cámara libre',.8);return}const t=lockTarget()||coneTarget(P)||nearest(P);if(!t){say('Sin enemigos a la vista',.8);return}tcam=t;viewMode=0;say('Cámara fija en '+t.n,1.2);sfx('lock',P)}
 let last=performance.now(),ang=0,camHold=null,camBack=0;const camLook=new THREE.Vector3();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(state==='play'&&!online){time-=dt;if(time<=0){end()}}
@@ -662,11 +675,12 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  let lock=null;
  if(state==='play'&&P.alive){
   const gx=gp?dz(gp.axes[0]||0):0,gy=gp?dz(gp.axes[1]||0):0;
-  if(gp){if(gpTap(6))tapTilt(-1);if(gpTap(7))tapTilt(1);if(gpTap(1))useSpecial(P);if(gpTap(3))startMan(P,'loop');if(gpTap(2))startMan(P,'uturn')}
+  zoomHeld=!!(keys.r||gpDown(12)||zoomTouch);
+  if(gp){if(gpTap(13))toggleTcam();if(gpTap(8))cycleView();if(gpTap(6))tapTilt(-1);if(gpTap(7))tapTilt(1);if(gpTap(1))useSpecial(P);if(gpTap(3))startMan(P,'loop');if(gpTap(2))startMan(P,'uturn')}
   const trig=i=>gp&&gp.buttons[i]?gp.buttons[i].value:0,tilt=clamp(trig(7)-trig(6)+K('e')-K('q'));
   const yi=K('d')+K('arrowright')-K('a')-K('arrowleft')+stick.x+gx;let pi=K('w')+K('arrowup')-K('s')-K('arrowdown')-stick.y-gy;if(inv)pi=-pi;
   const yc=clamp(yi),tight=yc*tilt>0?1+Math.abs(tilt)*1.1:1;
-  if(!P.man)steer(P,yc*tight,clamp(pi),dt,1.9*ST(P).agi,tilt*1.35+yc*.45*(1-Math.abs(tilt)));
+  if(!P.man)steer(P,yc*tight,clamp(pi),dt,1.9*ST(P).agi*(zoomHeld?.6:1),tilt*1.35+yc*.45*(1-Math.abs(tilt)));
   moveShip(P,dt,boostHeld||keys.shift||gpDown(5),keys.c||keys.control||gpDown(4));
   lock=lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;if((fireHeld||keys[' ']||keys.j||gpDown(0))&&P.cd<=0)fire(P,lock?leadDir(P.pos,lock,0):P.f.clone())}
  for(const s of ships){if(s.remote){if(s.alive)remoteUpdate(s,dt);continue}if(s.bot&&s.alive)bot(s,dt);if(!s.alive&&s.on&&(s.bot||(state==='play'&&s===P))){s.rt-=dt;if(s.rt<=0)spawn(s)}}
@@ -682,14 +696,28 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  updateWorld(dt);updateMines(dt);
  camera.up.lerp(UP,1-Math.exp(-dt*10)).normalize();
  if(state==='play'&&P.alive){
-  if(P.man){if(!camHold)camHold=camera.position.clone();camera.position.copy(camHold);camLook.lerp(P.pos,1-Math.exp(-dt*12));camBack=1}
-  else{camHold=null;camBack=Math.max(0,camBack-dt*1.2);const want=P.pos.clone().addScaledVector(P.f,-20*ST(P).cam).addScaledVector(UP,6*ST(P).cam);
-   camera.position.lerp(want,1-Math.exp(-dt*(8-5*camBack)));camLook.lerp(P.pos.clone().addScaledVector(P.f,30),1-Math.exp(-dt*(10-6*camBack)))}
+  if(tcam&&(!tcam.alive||!seen(P,tcam)||tcam.pos.distanceTo(P.pos)>1600)){tcam=null;say('Objetivo perdido',.8)}
+  if(tcam)tcam.markT=Math.max(tcam.markT,.3);
+  const fp=(viewMode===1||zoomHeld)&&!P.man;
+  if(fp){ // cabina (y zoom): la cámara va dentro de la nave: la cámara va dentro de la nave y se inclina con ella
+   P.v.getWorldQuaternion(camQ);cpUp.set(0,1,0).applyQuaternion(camQ);cpF.set(0,0,1).applyQuaternion(camQ);
+   camera.position.copy(P.pos).addScaledVector(cpF,1.6).addScaledVector(cpUp,.75);camera.up.copy(cpUp);camLook.copy(camera.position).addScaledVector(cpF,100);camHold=null;camBack=1}
+  else if(P.man){if(!camHold)camHold=camera.position.clone();camera.position.copy(camHold);camLook.lerp(P.pos,1-Math.exp(-dt*12));camBack=1}
+  else if(tcam){ // cámara fija en el enemigo: detrás de ti, mirando hacia él
+   camHold=null;const dir=tcam.pos.clone().sub(P.pos).normalize(),k=ST(P).cam;
+   const want=P.pos.clone().addScaledVector(dir,-24*k*camFar()).addScaledVector(UP,7*k*camFar()*1.15);camera.position.lerp(want,1-Math.exp(-dt*6));
+   camLook.lerp(P.pos.clone().addScaledVector(dir,45),1-Math.exp(-dt*8))}
+  else{camHold=null;camBack=Math.max(0,camBack-dt*1.2);const want=P.pos.clone().addScaledVector(P.f,-20*ST(P).cam*camFar()).addScaledVector(UP,6*ST(P).cam*camFar()*1.2);
+   camera.position.lerp(want,1-Math.exp(-dt*(8-5*camBack)));camLook.lerp(P.pos.clone().addScaledVector(P.f,30*camFar()),1-Math.exp(-dt*(10-6*camBack)))}
   camera.lookAt(camLook);deadCam.copy(P.pos);
-  const fov=70+(P.speed-120)/10;if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix()}
-  const v=P.pos.clone().addScaledVector(P.f,140).project(camera),re=$('ret');re.style.transform=`translate(${(v.x+1)/2*W()}px,${(1-v.y)/2*H()}px)`;re.className='hud'+(lock?' lock':'')+(hitT>0?' hit':'');re.style.display=P.man?'none':''}
+  zoomK+=((zoomHeld?.45:1)-zoomK)*Math.min(1,dt*9);
+  const fov=((viewMode===1?80:70)+(P.speed-120)/10)*zoomK;if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix()}
+  const v=P.pos.clone().addScaledVector(P.f,140).project(camera),re=$('ret');re.style.transform=`translate(${(v.x+1)/2*W()}px,${(1-v.y)/2*H()}px)`;re.className='hud'+(lock?' lock':'')+(hitT>0?' hit':'');re.style.display=P.man&&viewMode!==1?'none':'';
+  $('cockpit').style.display=viewMode===1&&!P.man?'block':'none';$('zoomv').style.opacity=zoomK<.9?1:0;
+  $('vlabel').textContent=tcam?'◎ '+tcam.n:'';}
  else if(state==='play'){camera.lookAt(deadCam);$('ret').style.display='none';if(P.rt>0)$('msg').style.opacity=1,$('msg').textContent='Reapareces en '+Math.ceil(P.rt)}
  else{camera.up.copy(UP);ang+=dt*.08;camera.position.set(Math.cos(ang)*R*.8,CEIL*.6,Math.sin(ang)*R*.8);camera.lookAt(0,CEIL*.25,0)}
+ if(!(state==='play'&&P.alive)){tcam=null;$('vlabel').textContent='';$('cockpit').style.display='none';$('zoomv').style.opacity=0}
  hurt=Math.max(0,hurt-dt*1.5);hitT-=dt;drawArrows();drawTags();for(const s of ships)if(s.markT>0)s.markT-=dt;
  $('lowhp').style.opacity=state==='play'&&P.alive&&P.hp<ST(P).hp*.3?(.35+.3*Math.sin(now/150)):0;
  $('cdR').className=P.rollCd>0?'off':'';$('cdM').className=P.manCd>0||P.boost<.3?'off':'';$('hurt').style.opacity=hurt;
@@ -699,7 +727,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  updFX(dt);
  if(pv.r&&pv.m&&!$('overlay').classList.contains('off')){pv.m.g.rotation.y+=dt*.6;pv.m.g.rotation.x=.25;pv.r.render(pv.s,pv.c)}
  camera.position.sub(shakeOff);shake=Math.max(0,shake-dt*2.2);shakeOff.set(rnd(1),rnd(1),rnd(1)).multiplyScalar(shake*shake*2.2);camera.position.add(shakeOff);
- if(composer)composer.render();else renderer.render(scene,camera);camera.position.sub(shakeOff);shakeOff.set(0,0,0)}
+ const hideMe=state==='play'&&P.alive&&(viewMode===1||zoomHeld)&&!P.man,wasV=P.g.visible;if(hideMe)P.g.visible=false;
+ if(composer)composer.render();else renderer.render(scene,camera);if(hideMe)P.g.visible=wasV;camera.position.sub(shakeOff);shakeOff.set(0,0,0)}
 requestAnimationFrame(loop);
 }
 </script>

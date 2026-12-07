@@ -29,6 +29,12 @@ Para usar otro puerto: `PORT=3000 node server.js`.
 
 ## Cómo funciona la ronda
 
+- Bots en línea: los lugares vacíos se llenan con bots (en equipos siempre 4 vs 4; en todos contra todos hasta 4 pilotos, cámbialo con `RELLENO=8` o `RELLENO=0`). Los bots los simula el navegador del primer jugador conectado; si se va, pasan al siguiente. Cuando entra alguien, reemplaza a un bot.
+
+- Hasta 8 pilotos. Para jugar por equipos (Azul contra Rojo, gana el primero en 25 derribos): `MODO=equipos node server.js`. En Render, agrega la variable de entorno `MODO` con valor `equipos`.
+
+- Se juega en el Cinturón de asteroides. Para que el mapa cambie en cada ronda: `ROTAR_MAPAS=1 node server.js`.
+
 - Con 2 pilotos o más arranca una ronda de 3 minutos; gana quien llegue a 10 derribos o lleve más al final.
 - Después de cada ronda hay 8 segundos de resultados y empieza otra.
 - Si estás solo puedes volar libremente mientras llega alguien.
