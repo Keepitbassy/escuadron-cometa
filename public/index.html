@@ -12,7 +12,7 @@
 :root{color-scheme:dark;--bg:#0b0a24;--ink:#eaf6ff;--cy:#2ee6d6;--or:#ff7a2f;--dim:#9aa0d0}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 'Chakra Petch',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0}canvas{display:block}
+#game{position:fixed;inset:0}canvas{display:block}.mouse-aim #game{cursor:none}
 #hud{display:none}#hud.on{display:block}
 .hud{position:fixed;pointer-events:none;z-index:2}
 #tl{top:max(12px,env(safe-area-inset-top));left:12px;width:min(200px,40vw)}
@@ -105,7 +105,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <h1 id="ttl">Escuadrón Cometa</h1>
   <p id="sub">Batalla aérea todos contra todos. Contra bots o con amigos en línea. Gana quien llegue a 10 derribos o lleve más al terminar los 3 minutos.</p>
   <div id="res"></div>
-  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
+  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: apuntar · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
   <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · cruceta <kbd>↑</kbd> zoom · <kbd>↓</kbd> cámara fija en enemigo · <kbd>Create</kbd> cambiar vista · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
   <p class="small" style="margin:0 0 6px">El giro evasivo rebota disparos. El loop te pone detrás de quien te persigue y la media vuelta te regresa en sentido contrario; cada uno gasta un tercio del turbo. Inclinarte cierra las curvas y frenar las cierra todavía más. Recoge esferas: verde repara, amarilla láser triple, roja misiles, azul turbo infinito, morada camuflaje y naranja minas. También hay escudo (celeste), disparo rápido (rosa) y daño doble (rojo). El escudo no se repara solo: busca la esfera verde. El giro evasivo tarda 3.5 s en recargar y el loop o la media vuelta, 5 s. Los asteroides se pueden destruir.</p>
   <label><input type="checkbox" id="inv"> Invertir eje vertical (estilo avión)</label><br>
@@ -513,6 +513,49 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const K=k=>keys[k]?1:0;
+// Mouse: la mira es independiente del rumbo y no cambia el control de vuelo.
+const mouse={active:false,held:false,queued:false,x:0,y:0};
+const mouseNdc=new THREE.Vector2(),mouseRay=new THREE.Raycaster();
+const mouseSphere=new THREE.Sphere(),mousePoint=new THREE.Vector3(),mouseOffset=new THREE.Vector3();
+const mouseSurface=renderer.domElement;
+const mouseCanAim=()=>state==='play'&&P.alive&&$('overlay').classList.contains('off');
+function clearMouse(){mouse.active=mouse.held=mouse.queued=false}
+function trackMouse(e){
+ if(e.pointerType!=='mouse'||!mouseCanAim())return false;
+ mouse.active=true;mouse.x=e.clientX;mouse.y=e.clientY;return true
+}
+mouseSurface.addEventListener('pointermove',e=>{if(trackMouse(e)&&!(e.buttons&1))mouse.held=false});
+mouseSurface.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!trackMouse(e))return;
+ e.preventDefault();mouse.held=mouse.queued=true
+});
+addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&e.button===0)mouse.held=false});
+addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')clearMouse()});
+addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')clearMouse()},true);
+mouseSurface.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')clearMouse()});
+addEventListener('blur',clearMouse);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMouse()});
+function mouseShotDir(){
+ const rect=mouseSurface.getBoundingClientRect();
+ if(!rect.width||!rect.height)return P.f.clone();
+ mouseNdc.set((mouse.x-rect.left)/rect.width*2-1,1-(mouse.y-rect.top)/rect.height*2);
+ camera.updateMatrixWorld();
+ mouseRay.setFromCamera(mouseNdc,camera);
+ const ray=mouseRay.ray;
+ // Usa la profundidad del blanco solo si cae bajo el cursor; no lo sigue ni adelanta el disparo.
+ let depth=340,nearestHit=(560+P.speed)*1.4;
+ for(const s of ships){
+  if(!s.on||!s.alive||!foe(P,s)||!seen(P,s))continue;
+  mouseSphere.set(s.pos,Math.sqrt(ST(s).hr));
+  if(!ray.intersectSphere(mouseSphere,mousePoint))continue;
+  const entry=mousePoint.distanceTo(ray.origin);
+  if(entry>=nearestHit)continue;
+  nearestHit=entry;depth=mouseOffset.copy(s.pos).sub(ray.origin).dot(ray.direction)
+ }
+ ray.at(depth,mousePoint);
+ const dir=mousePoint.sub(P.pos).addScaledVector(P.f,-3);
+ return dir.lengthSq()>.0001?dir.normalize():P.f.clone()
+}
 {const el=$('stick'),kn=$('knob');let sid=null;
  const mv=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;kn.style.transform=`translate(${x*42}px,${y*42}px)`};
  el.addEventListener('pointerdown',e=>{sid=e.pointerId;el.setPointerCapture(sid);mv(e)});
@@ -543,7 +586,7 @@ addEventListener('gamepaddisconnected',()=>say('Mando desconectado',1.5));
 let state='menu',time=180;
 function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}else if(ac.state==='suspended')ac.resume()}
 function resetOffline(){P=ships[0];gmode=menuMode;nPil=menuPil;ships.forEach((s,i)=>{s.bot=ROSTER[i].bot;s.remote=false;s.n=ROSTER[i].n;setShipType(s,i?BOTSHIP[i]:myShip)});setupRoster()}
-function begin(){inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
+function begin(){clearMouse();inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
  $('overlay').classList.add('off');$('hud').classList.add('on');
  camera.position.copy(P.pos).addScaledVector(P.f,-20).y+=6;camLook.copy(P.pos).addScaledVector(P.f,30);camHold=null;camBack=0}
 function start(){initAudio();resetOffline();for(const s of ships){s.k=0;s.d=0;s.alive=false;s.streak=0;s.g.visible=false}for(const s of ships)if(s.on)spawn(s);
@@ -682,7 +725,16 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   const yc=clamp(yi),tight=yc*tilt>0?1+Math.abs(tilt)*1.1:1;
   if(!P.man)steer(P,yc*tight,clamp(pi),dt,1.9*ST(P).agi*(zoomHeld?.6:1),tilt*1.35+yc*.45*(1-Math.abs(tilt)));
   moveShip(P,dt,boostHeld||keys.shift||gpDown(5),keys.c||keys.control||gpDown(4));
-  lock=lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;if((fireHeld||keys[' ']||keys.j||gpDown(0))&&P.cd<=0)fire(P,lock?leadDir(P.pos,lock,0):P.f.clone())}
+  if(mouse.active&&!mouse.held&&(gx||gy||gpDown(0)))clearMouse();
+  lock=lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;
+  const mouseAim=mouse.active&&mouseCanAim();
+  const mouseFire=mouseAim&&(mouse.held||mouse.queued);
+  mouse.queued=false;
+  if((mouseFire||fireHeld||keys[' ']||keys.j||gpDown(0))&&P.cd<=0){
+   const dir=mouseAim&&(mouseFire||(!fireHeld&&!gpDown(0)))?mouseShotDir():(lock?leadDir(P.pos,lock,0):P.f.clone());
+   fire(P,dir)
+  }
+ }
  for(const s of ships){if(s.remote){if(s.alive)remoteUpdate(s,dt);continue}if(s.bot&&s.alive)bot(s,dt);if(!s.alive&&s.on&&(s.bot||(state==='play'&&s===P))){s.rt-=dt;if(s.rt<=0)spawn(s)}}
  if(online){netT-=dt;if(netT<=0){netT=.05;sendState();for(const b of ships)if(b.bot&&!b.remote&&b.on)sendState(b)}}
  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i],p0=b.m.position.clone();b.life-=dt;b.m.position.addScaledVector(b.v,dt);const p1=b.m.position;let dead=b.life<=0||p1.y<0;
@@ -694,6 +746,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt*1.3;p.m.position.addScaledVector(p.v,dt);p.v.multiplyScalar(.96);p.m.scale.setScalar(Math.max(.01,p.life));p.m.material.opacity=Math.max(0,p.life);
   if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  updateWorld(dt);updateMines(dt);
+ if(mouse.active&&!mouseCanAim())clearMouse();
+ document.documentElement.classList.toggle('mouse-aim',mouse.active);
  camera.up.lerp(UP,1-Math.exp(-dt*10)).normalize();
  if(state==='play'&&P.alive){
   if(tcam&&(!tcam.alive||!seen(P,tcam)||tcam.pos.distanceTo(P.pos)>1600)){tcam=null;say('Objetivo perdido',.8)}
@@ -712,7 +766,11 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   camera.lookAt(camLook);deadCam.copy(P.pos);
   zoomK+=((zoomHeld?.45:1)-zoomK)*Math.min(1,dt*9);
   const fov=((viewMode===1?80:70)+(P.speed-120)/10)*zoomK;if(Math.abs(camera.fov-fov)>.1){camera.fov=fov;camera.updateProjectionMatrix()}
-  const v=P.pos.clone().addScaledVector(P.f,140).project(camera),re=$('ret');re.style.transform=`translate(${(v.x+1)/2*W()}px,${(1-v.y)/2*H()}px)`;re.className='hud'+(lock?' lock':'')+(hitT>0?' hit':'');re.style.display=P.man&&viewMode!==1?'none':'';
+  const v=P.pos.clone().addScaledVector(P.f,140).project(camera),re=$('ret');
+  const ax=mouse.active?mouse.x:(v.x+1)/2*W(),ay=mouse.active?mouse.y:(1-v.y)/2*H();
+  re.style.transform=`translate(${ax}px,${ay}px)`;
+  re.className='hud'+(lock&&!mouse.active?' lock':'')+(hitT>0?' hit':'');
+  re.style.display=!mouse.active&&P.man&&viewMode!==1?'none':'';
   $('cockpit').style.display=viewMode===1&&!P.man?'block':'none';$('zoomv').style.opacity=zoomK<.9?1:0;
   $('vlabel').textContent=tcam?'◎ '+tcam.n:'';}
  else if(state==='play'){camera.lookAt(deadCam);$('ret').style.display='none';if(P.rt>0)$('msg').style.opacity=1,$('msg').textContent='Reapareces en '+Math.ceil(P.rt)}
