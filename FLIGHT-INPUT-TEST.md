@@ -7,8 +7,8 @@ No requiere cambiar server.js ni las rutas estáticas: el juego sigue en un HTML
 - Dirección: mando activo > joystick táctil capturado > teclas de dirección > movimiento del ratón.
 - Si otro dispositivo toma los ejes, el ratón queda en reposo hasta un nuevo movimiento deliberado.
 - Clic, espacio/J, botón de disparo del mando y táctil se combinan como una sola petición de disparo, sin cancelar el pilotaje ni duplicar cadencia.
-- Zona muerta radial y curva de potencia 1.35; teclado digital con vector diagonal normalizado. La inversión vertical es común.
-- Ratón: radio de referencia = mitad del lado menor del viewport; dead 0.085, saturación 0.82. Mando: dead 0.15, activa a 0.20 y satura a 0.95. Táctil: dead 0.06, satura a 1.
+- Zona muerta radial; curva de potencia 0.90 en ratón y 1.35 en mando/táctil; teclado digital con vector diagonal normalizado. La inversión vertical es común.
+- Ratón: radio de referencia = mitad del lado menor del viewport; dead 0.02, saturación 0.40 (ajuste de respuesta v2 tras prueba de usuario). Mando: dead 0.15, activa a 0.20 y satura a 0.95. Táctil: dead 0.06, satura a 1.
 - La dirección base tiene magnitud máxima 1; la agilidad por nave, zoom, giro cerrado con inclinación, turbo y freno siguen siendo comunes.
 - Láser humano estrictamente frontal incluso con enemigo fijado. Se conserva la fijación visual y la marca de equipo, cámara de blanco, misiles guiados, minas, IA de bots, daño, proyectiles y cooldown.
 - Todos los clientes de una sala deben utilizar la misma versión. El servidor retransmite los vectores enviados por el cliente, por lo que no se introduce validación antitrampas en servidor.

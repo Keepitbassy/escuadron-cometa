@@ -564,7 +564,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape')clearMouse()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMouse()});
 // Un solo vector radial de mando (longitud máxima 1) para todos los dispositivos.
 const FLIGHT_TUNING=Object.freeze({
- mouseDead:.085,mouseFull:.82,padDead:.15,padEngage:.20,padFull:.95,
+ mouseDead:.02,mouseFull:.40,mouseCurve:.90,padDead:.15,padEngage:.20,padFull:.95,
  touchDead:.06,touchFull:1,curve:1.35
 });
 function radialFlight(x,y,dead,full,curve=FLIGHT_TUNING.curve){
@@ -579,7 +579,7 @@ function mouseSteer(x,y,width,height){
  if(!(width>0&&height>0))return {yaw:0,pitch:0};
  const r=Math.min(width,height)/2;
  return radialFlight((x-width/2)/r,(height/2-y)/r,
-  FLIGHT_TUNING.mouseDead,FLIGHT_TUNING.mouseFull)
+  FLIGHT_TUNING.mouseDead,FLIGHT_TUNING.mouseFull,FLIGHT_TUNING.mouseCurve)
 }
 function samplePadFlight(x,y,engaged){
  const m=Math.hypot(x,y);

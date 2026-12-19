@@ -62,9 +62,18 @@ test('sintaxis del script completo de producción',()=>{
 });
 test('ratón: centro, zona muerta y saturación radial',()=>{
  const t=setup();vector(t.run('mouseSteer(500,400,1000,800)'),0,0);
- vector(t.run('mouseSteer(525,400,1000,800)'),0,0);
- vector(t.run('mouseSteer(828,400,1000,800)'),1,0);
+ vector(t.run('mouseSteer(508,400,1000,800)'),0,0);
+ vector(t.run('mouseSteer(660,400,1000,800)'),1,0);
  vector(t.run('mouseSteer(1000,0,1000,800)'),1/Math.hypot(1,.8),.8/Math.hypot(1,.8));
+});
+test('ratón: responde desde el primer frame con desplazamiento de 12 píxeles',()=>{
+ const t=setup();t.point(512,400);const v=t.tick();assert.ok(v.yaw>.03&&v.yaw<.10);approx(v.pitch,0);
+});
+test('ratón: desplazamientos pequeños producen corrección útil sin superar la velocidad máxima',()=>{
+ const t=setup();const small=t.run('mouseSteer(525,400,1000,800)'),medium=t.run('mouseSteer(550,400,1000,800)'),far=t.run('mouseSteer(600,400,1000,800)');
+ assert.ok(small.yaw>.10&&small.yaw<.20);assert.ok(medium.yaw>.25&&medium.yaw<.40);assert.ok(far.yaw>.5&&far.yaw<.7);
+ vector(t.run('mouseSteer(660,400,1000,800)'),1,0);
+ vector(t.run('samplePadFlight(1,0,false)'),1,0);
 });
 test('ratón: idéntica sensibilidad física horizontal y vertical, incluso pantalla ancha',()=>{
  const t=setup();const x=t.run('mouseSteer(1060,400,1920,800)'),y=t.run('mouseSteer(960,300,1920,800)');
