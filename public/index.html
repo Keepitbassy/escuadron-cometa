@@ -111,7 +111,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <p id="sub">Batalla aérea todos contra todos. Contra bots o con amigos en línea. Gana quien llegue a 10 derribos o lleve más al terminar los 3 minutos.</p>
   <div id="res"></div>
   <p class="touch-tip">Desliza el pulgar en el lado izquierdo para pilotar. Toca FIJAR para seguir a un enemigo con la cámara.</p>
-  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: pilotar (al centro, vuelo recto) · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
+  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: pilotar (al centro, vuelo recto; vuelve a moverlo tras usar la palanca o las teclas de dirección) · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
   <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · cruceta <kbd>↑</kbd> zoom · <kbd>↓</kbd> cámara fija en enemigo · <kbd>Create</kbd> cambiar vista · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
   <p class="small" style="margin:0 0 6px">El giro evasivo rebota disparos. El loop te pone detrás de quien te persigue y la media vuelta te regresa en sentido contrario; cada uno gasta un tercio del turbo. Inclinarte cierra las curvas y frenar las cierra todavía más. Recoge esferas: verde repara, amarilla láser triple, roja misiles, azul turbo infinito, morada camuflaje y naranja minas. También hay escudo (celeste), disparo rápido (rosa) y daño doble (rojo). El escudo no se repara solo: busca la esfera verde. El giro evasivo tarda 3.5 s en recargar y el loop o la media vuelta, 5 s. Los asteroides se pueden destruir.</p>
   <label><input type="checkbox" id="inv"> Invertir eje vertical (estilo avión)</label><br>
@@ -513,24 +513,35 @@ function drawTags(){for(const s of ships){const el=tags[s.i];const mk=s.markT>0&
 let lastLock=null,markSend=0;
 
 // --- input ---
-const keys={},stick={x:0,y:0};let zoomTouch=false;let fireHeld=false,boostHeld=false,inv=false,hurt=0;
+const keys={},stick={x:0,y:0,active:false};let zoomTouch=false;let fireHeld=false,boostHeld=false,inv=false,hurt=0;
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();keys[k]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
- if(!e.repeat&&P.alive&&state==='play'){if(k==='q')tapTilt(-1);if(k==='e')tapTilt(1);if(k==='f')useSpecial(P);if(k==='z')startMan(P,'loop');if(k==='x')startMan(P,'uturn');if(k==='v')cycleView();if(k==='t')toggleTcam()}});
+ if(!e.repeat&&canPilot()){if(k==='q')tapTilt(-1);if(k==='e')tapTilt(1);if(k==='f')useSpecial(P);if(k==='z')startMan(P,'loop');if(k==='x')startMan(P,'uturn');if(k==='v')cycleView();if(k==='t')toggleTcam()}});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+function clearKeys(){for(const k in keys)keys[k]=false}
+for(const ev of ['blur','pagehide'])addEventListener(ev,clearKeys);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
 const K=k=>keys[k]?1:0;
 // Mouse: pilotaje y disparo frontal con clic izquierdo.
-const mouse={active:false,held:false,queued:false,x:0,y:0};
+const mouse={active:false,held:false,queued:false,x:NaN,y:NaN};
 const mouseSurface=renderer.domElement;
-const mouseCanPilot=()=>state==='play'&&P.alive&&$('overlay').classList.contains('off');
-function clearMouse(){
- mouse.active=mouse.held=mouse.queued=false;
+const canPilot=()=>state==='play'&&P.alive&&$('overlay').classList.contains('off');
+// Desactivar el pilotaje no libera el botón de disparo.
+function clearMousePilot(){
+ mouse.active=false;
  document.documentElement.classList.remove('mouse-piloting')
 }
+function clearMouse(){
+ clearMousePilot();mouse.held=mouse.queued=false;mouse.x=mouse.y=NaN
+}
 function trackMouse(e){
- if(e.pointerType!=='mouse'||!mouseCanPilot())return false;
- if(!mouse.active)document.documentElement.classList.add('mouse-piloting');
- mouse.active=true;mouse.x=e.clientX;mouse.y=e.clientY;return true
+ if(e.pointerType!=='mouse'||!canPilot())return false;
+ const moved=e.clientX!==mouse.x||e.clientY!==mouse.y;
+ mouse.x=e.clientX;mouse.y=e.clientY;
+ if(moved&&!padEngaged&&!stick.active&&!keyboardFlight(keys).active){
+  mouse.active=true;
+  document.documentElement.classList.add('mouse-piloting')
+ }
+ return true
 }
 mouseSurface.addEventListener('pointermove',e=>{
  if(!trackMouse(e))return;
@@ -538,34 +549,60 @@ mouseSurface.addEventListener('pointermove',e=>{
  else if(e.button===0&&!mouse.held)mouse.held=mouse.queued=true
 });
 mouseSurface.addEventListener('pointerdown',e=>{
- if(e.button===0&&trackMouse(e))mouse.held=mouse.queued=true
+ if(e.pointerType==='mouse'&&e.button===0&&canPilot())mouse.held=mouse.queued=true
 });
 addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&!(e.buttons&1))mouse.held=false},true);
 // Los botones combinados no generan pointerup hasta soltar el último.
 addEventListener('mouseup',e=>{if(e.button===0)mouse.held=false},true);
 addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')clearMouse()});
-addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')clearMouse()},true);
 mouseSurface.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')clearMouse()});
 mouseSurface.addEventListener('contextmenu',e=>{
- if(mouse.active&&mouseCanPilot()&&(!e.pointerType||e.pointerType==='mouse'))e.preventDefault()
+ if(mouse.active&&canPilot()&&(!e.pointerType||e.pointerType==='mouse'))e.preventDefault()
 });
-for(const ev of ['blur','resize'])addEventListener(ev,clearMouse);
+for(const ev of ['blur','resize','pagehide'])addEventListener(ev,clearMouse);
 addEventListener('keydown',e=>{if(e.key==='Escape')clearMouse()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMouse()});
-// Alejar el cursor del centro vira la nave; cerca del centro deja de virar.
-function mouseSteer(x,y,width,height){
- const h=width>0?clamp(x*2/width-1):0,v=height>0?clamp(1-y*2/height):0;
- const m=Math.hypot(h,v),dead=.085;
+// Un solo vector radial de mando (longitud máxima 1) para todos los dispositivos.
+const FLIGHT_TUNING=Object.freeze({
+ mouseDead:.085,mouseFull:.82,padDead:.15,padEngage:.20,padFull:.95,
+ touchDead:.06,touchFull:1,curve:1.35
+});
+function radialFlight(x,y,dead,full,curve=FLIGHT_TUNING.curve){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return {yaw:0,pitch:0};
+ const m=Math.hypot(x,y);
  if(m<=dead)return {yaw:0,pitch:0};
- const gain=.85*Math.pow(Math.min(1,(m-dead)/(.82-dead)),1.35)/m;
- return {yaw:h*gain,pitch:v*gain}
+ const power=Math.pow(Math.min(1,(m-dead)/(full-dead)),curve);
+ return {yaw:x/m*power,pitch:y/m*power}
+}
+// Radio en píxeles igual en ambos ejes, independientemente del formato de pantalla.
+function mouseSteer(x,y,width,height){
+ if(!(width>0&&height>0))return {yaw:0,pitch:0};
+ const r=Math.min(width,height)/2;
+ return radialFlight((x-width/2)/r,(height/2-y)/r,
+  FLIGHT_TUNING.mouseDead,FLIGHT_TUNING.mouseFull)
+}
+function samplePadFlight(x,y,engaged){
+ const m=Math.hypot(x,y);
+ const active=Number.isFinite(m)&&(engaged?m>FLIGHT_TUNING.padDead:m>=FLIGHT_TUNING.padEngage);
+ return {active,...(active?radialFlight(x,-y,FLIGHT_TUNING.padDead,FLIGHT_TUNING.padFull):{yaw:0,pitch:0})}
+}
+function keyboardFlight(keys){
+ const right=!!(keys.d||keys.arrowright),left=!!(keys.a||keys.arrowleft);
+ const up=!!(keys.w||keys.arrowup),down=!!(keys.s||keys.arrowdown);
+ return {active:right||left||up||down,...radialFlight(+right-+left,+up-+down,0,1,1)}
+}
+function resolveFlight(pad,touch,keyboard,mouseFlight,inverted){
+ const pick=pad.active?['pad',pad]:touch.active?['touch',touch]:
+  keyboard.active?['keyboard',keyboard]:mouseFlight?['mouse',mouseFlight]:['idle',{yaw:0,pitch:0}];
+ const [source,v]=pick;
+ return {source,yaw:v.yaw,pitch:inverted?-v.pitch:v.pitch}
 }
 // Palanca flotante: la base solo se coloca al iniciar el contacto.
 function bindFloatingFlightStick(surface,base,knob,axis,canPilot,viewportWidth,enableTouch){
  let pointer=null,ox=0,oy=0;
  const radius=70,knobTravel=42;
  function reset(){
-  const id=pointer;pointer=null;axis.x=axis.y=0;
+  const id=pointer;pointer=null;axis.x=axis.y=0;axis.active=false;
   base.classList.remove('active');knob.style.transform='';
   if(id!==null&&surface.hasPointerCapture(id))surface.releasePointerCapture(id)
  }
@@ -575,7 +612,7 @@ function bindFloatingFlightStick(surface,base,knob,axis,canPilot,viewportWidth,e
   if(pointer!==null||e.clientX>=viewportWidth()/2)return;
   pointer=e.pointerId;ox=e.clientX;oy=e.clientY;
   surface.setPointerCapture(pointer);
-  axis.x=axis.y=0;knob.style.transform='';
+  axis.x=axis.y=0;axis.active=true;knob.style.transform='';
   base.style.left=ox+'px';base.style.top=oy+'px';base.classList.add('active')
  });
  surface.addEventListener('pointermove',e=>{
@@ -589,7 +626,7 @@ function bindFloatingFlightStick(surface,base,knob,axis,canPilot,viewportWidth,e
  for(const type of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(type,finish);
  return reset
 }
-const clearFlightStick=bindFloatingFlightStick(mouseSurface,$('stick'),$('knob'),stick,mouseCanPilot,W,
+const clearFlightStick=bindFloatingFlightStick(mouseSurface,$('stick'),$('knob'),stick,canPilot,W,
  ()=>document.documentElement.classList.add('coarse'));
 function clearTouchControls(){clearFlightStick();fireHeld=boostHeld=zoomTouch=false}
 for(const type of ['blur','resize','pagehide'])addEventListener(type,clearTouchControls);
@@ -607,26 +644,24 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTouchC
 // inclinar con doble toque = giro evasivo
 const lastTap={};function tapTilt(side){const t=performance.now();if(t-(lastTap[side]||0)<450){doRoll(P,side);lastTap[side]=0}else lastTap[side]=t}
 // --- mando (PS5 / cualquier mando estándar) ---
-let gp=null;const gpPrev=[];
-const dz=v=>Math.abs(v)<.15?0:(v-Math.sign(v)*.15)/.85;
+let gp=null,padEngaged=false;const gpPrev=[];
 const gpDown=i=>!!(gp&&gp.buttons[i]&&(gp.buttons[i].pressed||gp.buttons[i].value>.25));
 const gpTap=i=>gpDown(i)&&!gpPrev[i];
-const mouseTakeoverButtons=[0,1,2,3,4,5,6,7,8,12,13];
 function readPad(){gp=null;const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected){gp=p;break}}
 function rumble(ms,str){try{const a=gp&&gp.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{duration:ms,strongMagnitude:str,weakMagnitude:str*.7}).catch(()=>{})}catch(e){}}
 addEventListener('gamepadconnected',e=>say('Mando conectado',1.5));
-addEventListener('gamepaddisconnected',()=>say('Mando desconectado',1.5));
+addEventListener('gamepaddisconnected',()=>{padEngaged=false;say('Mando desconectado',1.5)});
 
 // --- game flow ---
 let state='menu',time=180;
 function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}else if(ac.state==='suspended')ac.resume()}
 function resetOffline(){P=ships[0];gmode=menuMode;nPil=menuPil;ships.forEach((s,i)=>{s.bot=ROSTER[i].bot;s.remote=false;s.n=ROSTER[i].n;setShipType(s,i?BOTSHIP[i]:myShip)});setupRoster()}
-function begin(){clearMouse();clearTouchControls();setCameraTarget(null);inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
+function begin(){clearMouse();clearTouchControls();padEngaged=false;setCameraTarget(null);inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
  $('overlay').classList.add('off');$('hud').classList.add('on');
  camera.position.copy(P.pos).addScaledVector(P.f,-20).y+=6;camLook.copy(P.pos).addScaledVector(P.f,30);camHold=null;camBack=0}
 function start(){initAudio();resetOffline();for(const s of ships){s.k=0;s.d=0;s.alive=false;s.streak=0;s.g.visible=false}for(const s of ships)if(s.on)spawn(s);
  time=180;begin();say('¡A volar!',1.5)}
-function showMenu(msg){clearTouchControls();setCameraTarget(null);online=false;botSet=new Set();if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}state='menu';resetOffline();
+function showMenu(msg){clearMouse();clearTouchControls();padEngaged=false;setCameraTarget(null);online=false;botSet=new Set();if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}state='menu';resetOffline();
  for(const s of ships){s.alive=false;s.g.visible=false}for(const s of ships)if(s.bot&&s.on)spawn(s);
  $('ttl').textContent='Escuadrón Cometa';$('sub').textContent=msg;$('res').innerHTML='';$('menu').hidden=false;
  $('overlay').classList.remove('off');$('hud').classList.remove('on')}
@@ -681,7 +716,7 @@ function syncBots(){for(const s of ships){if(s===P)continue;const mine=botSet.ha
 function applyRound(m){const r=m.round||m;roundState=r.state;time=r.time;
  if(r.map!=null&&r.map!==mapIdx){buildMap(r.map);renderMaps();if(P.alive&&!r.fresh)spawn(P)}
  if(r.fresh){for(const s of ships){s.k=0;s.d=0;s.streak=0}spawn(P);for(const b of ships)if(b.bot&&!b.remote&&b.on)spawn(b);say('Mapa: '+MAPS[mapIdx].n,2.5)}
- if(r.state==='over'){clearTouchControls();setCameraTarget(null);if(r.results){const top=r.results[0];
+ if(r.state==='over'){clearMouse();clearTouchControls();padEngaged=false;setCameraTarget(null);if(r.results){const top=r.results[0];
    if(gmode==='teams'){const t=[0,1].map(x=>r.results.filter(p=>p.team===x).reduce((a,p)=>a+p.k,0)),w=t[0]===t[1]?-1:t[0]>t[1]?0:1;$('ttl').textContent=w<0?'Empate '+t[0]+' a '+t[1]:w===P.team?'¡Tu equipo gana! '+t[w]+' a '+t[1-w]:'Gana el equipo '+TEAMN[w]+' '+t[w]+' a '+t[1-w]}
    else $('ttl').textContent=top&&top.id===myId?'¡Ganaste!':(top?top.name+' gana':'Fin de la ronda');
    $('res').innerHTML=r.results.map(p=>`<div><span style="color:${ships[p.id].css}">${esc(p.name)}</span><b>${p.k} derribos · ${p.d} caídas</b></div>`).join('');
@@ -690,7 +725,7 @@ function applyRound(m){const r=m.round||m;roundState=r.state;time=r.time;
  else if(!$('overlay').classList.contains('off')&&online)$('overlay').classList.add('off')}
 function remoteUpdate(s,dt){s.np.addScaledVector(s.f,s.speed*dt);s.pos.lerp(s.np,1-Math.exp(-dt*10));s.g.quaternion.slerp(s.nq,1-Math.exp(-dt*14));
  s.v.rotation.z+=wrapA(s.nz-s.v.rotation.z)*Math.min(1,dt*14);if(s.roll>0)s.roll-=dt}
-function end(){clearTouchControls();setCameraTarget(null);state='over';const order=ships.filter(s=>s.on).sort((a,b)=>b.k-a.k||a.d-b.d);
+function end(){clearMouse();clearTouchControls();padEngaged=false;setCameraTarget(null);state='over';const order=ships.filter(s=>s.on).sort((a,b)=>b.k-a.k||a.d-b.d);
  if(gmode==='teams'){const a=teamK(0),b=teamK(1);$('ttl').textContent=a===b?'Empate '+a+' a '+b:(a>b?0:1)===P.team?'¡Tu equipo gana! '+Math.max(a,b)+' a '+Math.min(a,b):'Gana el equipo '+TEAMN[a>b?0:1]+' '+Math.max(a,b)+' a '+Math.min(a,b)}
  else $('ttl').textContent=order[0]===P?'¡Ganaste!':order[0].n+' gana';
  $('sub').textContent='Resultado de la batalla';
@@ -758,24 +793,26 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  readPad();
  if(gp&&!$('overlay').classList.contains('off')&&!$('menu').hidden){if(gpTap(14))pickMap(mapIdx-1);if(gpTap(15))pickMap(mapIdx+1);if(gpTap(4)||gpTap(5)){myShip=(myShip+(gpTap(5)?1:3))%4;try{localStorage.setItem('ec-ship',myShip)}catch(e){}if(!online)setShipType(P,myShip);renderShips()}if(gpTap(0)||gpTap(9))start()}
  let lock=null;
- if(state==='play'&&P.alive){
-  const gx=gp?dz(gp.axes[0]||0):0,gy=gp?dz(gp.axes[1]||0):0;
+ if(canPilot()){
+  const padFlight=samplePadFlight(gp?.axes[0]||0,gp?.axes[1]||0,padEngaged);padEngaged=padFlight.active;
   zoomHeld=!!(keys.r||gpDown(12)||zoomTouch);
   if(gp){if(gpTap(13))toggleTcam();if(gpTap(8))cycleView();if(gpTap(6))tapTilt(-1);if(gpTap(7))tapTilt(1);if(gpTap(1))useSpecial(P);if(gpTap(3))startMan(P,'loop');if(gpTap(2))startMan(P,'uturn')}
-  const trig=i=>gp&&gp.buttons[i]?gp.buttons[i].value:0,tilt=clamp(trig(7)-trig(6)+K('e')-K('q'));
-  if(mouse.active&&(gx||gy||mouseTakeoverButtons.some(gpDown)))clearMouse();
-  const mouseFlight=mouse.active&&mouseCanPilot()?mouseSteer(mouse.x,mouse.y,W(),H()):null;
-  const yi=K('d')+K('arrowright')-K('a')-K('arrowleft')+stick.x+gx;
-  const pi=K('w')+K('arrowup')-K('s')-K('arrowdown')-stick.y-gy;
-  const yc=clamp(yi||(mouseFlight?.yaw??0)),pc=clamp((inv?-pi:pi)||(mouseFlight?.pitch??0));
+  const trig=i=>gp&&gp.buttons[i]?gp.buttons[i].value:0,padTilt=trig(7)-trig(6);
+  // Los modificadores no cambian el dispositivo de dirección ni se acumulan.
+  const tilt=clamp(padTilt||K('e')-K('q'));
+  const touchFlight={active:stick.active,...radialFlight(stick.x,-stick.y,FLIGHT_TUNING.touchDead,FLIGHT_TUNING.touchFull)};
+  const mouseFlight=mouse.active&&canPilot()?mouseSteer(mouse.x,mouse.y,W(),H()):null;
+  const controls=resolveFlight(padFlight,touchFlight,keyboardFlight(keys),mouseFlight,inv);
+  if(controls.source!=='mouse'&&controls.source!=='idle')clearMousePilot();
+  const yc=controls.yaw,pc=controls.pitch;
   const tight=yc*tilt>0?1+Math.abs(tilt)*1.1:1;
   if(!P.man)steer(P,yc*tight,pc,dt,1.9*ST(P).agi*(zoomHeld?.6:1),tilt*1.35+yc*.45*(1-Math.abs(tilt)));
   moveShip(P,dt,boostHeld||keys.shift||gpDown(5),keys.c||keys.control||gpDown(4));
-  lock=mouseFlight?null:lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;
-  const mouseFire=mouse.active&&mouseCanPilot()&&(mouse.held||mouse.queued);
+  lock=lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;
+  const mouseFire=canPilot()&&(mouse.held||mouse.queued);
   mouse.queued=false;
   if((mouseFire||fireHeld||keys[' ']||keys.j||gpDown(0))&&P.cd<=0)
-   fire(P,lock?leadDir(P.pos,lock,0):P.f.clone());
+   fire(P,P.f.clone()); // El láser primario siempre sigue el morro, incluso con blanco fijado.
  }
  for(const s of ships){if(s.remote){if(s.alive)remoteUpdate(s,dt);continue}if(s.bot&&s.alive)bot(s,dt);if(!s.alive&&s.on&&(s.bot||(state==='play'&&s===P))){s.rt-=dt;if(s.rt<=0)spawn(s)}}
  if(online){netT-=dt;if(netT<=0){netT=.05;sendState();for(const b of ships)if(b.bot&&!b.remote&&b.on)sendState(b)}}
@@ -788,7 +825,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt*1.3;p.m.position.addScaledVector(p.v,dt);p.v.multiplyScalar(.96);p.m.scale.setScalar(Math.max(.01,p.life));p.m.material.opacity=Math.max(0,p.life);
   if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  updateWorld(dt);updateMines(dt);
- if(mouse.active&&!mouseCanPilot())clearMouse();
+ if(!canPilot()){if(mouse.active||mouse.held||mouse.queued)clearMouse();padEngaged=false}
  camera.up.lerp(UP,1-Math.exp(-dt*10)).normalize();
  if(state==='play'&&P.alive){
   if(tcam&&(!tcam.alive||!seen(P,tcam)||tcam.pos.distanceTo(P.pos)>1600)){setCameraTarget(null);say('Objetivo perdido',.8)}

@@ -3,7 +3,7 @@
   "version": "0.4.0",
   "description": "Batalla aérea multijugador en el navegador",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
   "engines": { "node": ">=18" },
   "license": "UNLICENSED",
   "private": true
