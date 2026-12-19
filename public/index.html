@@ -74,7 +74,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #res div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff1a}
 .small{font-size:13px;color:var(--dim);margin-top:14px}
 #touch{display:none}.coarse #hud.on #touch{display:block}.coarse .keys{display:none}
-#stick{position:fixed;left:22px;bottom:max(22px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff33;z-index:3;touch-action:none}
+#stick{display:none;position:fixed;left:0;top:0;width:140px;height:140px;transform:translate(-50%,-50%);border-radius:50%;background:#ffffff12;border:2px solid #ffffff55;z-index:2;pointer-events:none}
+#stick.active{display:block}
+#game canvas{touch-action:none}
+.touch-tip{display:none}.coarse .touch-tip{display:block}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#2ee6d6aa;pointer-events:none}
 .tb{position:fixed;z-index:3;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:#ffffff1f;border:2px solid #ffffff44;touch-action:none}
 #bFire{right:22px;bottom:max(26px,env(safe-area-inset-bottom));width:96px;height:96px;background:#ff7a2f99}
@@ -99,12 +102,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="hud" id="feed"></div>
   <div class="hud" id="cds"><span id="cdR">GIRO</span><span id="cdM">MANIOBRA</span></div>
   <div class="hud" id="ret"><span id="hx"></span></div>
-  <div id="touch"><div id="stick"><div id="knob"></div></div><div class="tb" id="bFire">FUEGO</div><div class="tb" id="bBoost">TURBO</div><div class="tb" id="bRoll">GIRO</div><div class="tb" id="bLoop">LOOP</div><div class="tb" id="bTurn">VUELTA</div><div class="tb" id="bMis">ESPECIAL</div><div class="tb" id="bZoom">ZOOM</div><div class="tb" id="bView">VISTA</div></div>
+  <div id="touch"><div id="stick" aria-hidden="true"><div id="knob"></div></div><div class="tb" id="bFire">FUEGO</div><div class="tb" id="bBoost">TURBO</div><div class="tb" id="bRoll">GIRO</div><div class="tb" id="bLoop">LOOP</div><div class="tb" id="bTurn">VUELTA</div><div class="tb" id="bMis">ESPECIAL</div><div class="tb" id="bZoom">ZOOM</div><div class="tb" id="bView">VISTA</div></div>
 </div>
 <div id="overlay"><div class="card">
   <h1 id="ttl">Escuadrón Cometa</h1>
   <p id="sub">Batalla aérea todos contra todos. Contra bots o con amigos en línea. Gana quien llegue a 10 derribos o lleve más al terminar los 3 minutos.</p>
   <div id="res"></div>
+  <p class="touch-tip">Desliza el pulgar en el lado izquierdo para pilotar. Los botones de la derecha siguen disponibles.</p>
   <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: pilotar (al centro, vuelo recto) · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
   <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · cruceta <kbd>↑</kbd> zoom · <kbd>↓</kbd> cámara fija en enemigo · <kbd>Create</kbd> cambiar vista · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
   <p class="small" style="margin:0 0 6px">El giro evasivo rebota disparos. El loop te pone detrás de quien te persigue y la media vuelta te regresa en sentido contrario; cada uno gasta un tercio del turbo. Inclinarte cierra las curvas y frenar las cierra todavía más. Recoge esferas: verde repara, amarilla láser triple, roja misiles, azul turbo infinito, morada camuflaje y naranja minas. También hay escudo (celeste), disparo rápido (rosa) y daño doble (rojo). El escudo no se repara solo: busca la esfera verde. El giro evasivo tarda 3.5 s en recargar y el loop o la media vuelta, 5 s. Los asteroides se pueden destruir.</p>
@@ -554,12 +558,41 @@ function mouseSteer(x,y,width,height){
  const gain=.85*Math.pow(Math.min(1,(m-dead)/(.82-dead)),1.35)/m;
  return {yaw:h*gain,pitch:v*gain}
 }
-{const el=$('stick'),kn=$('knob');let sid=null;
- const mv=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick.x=x;stick.y=y;kn.style.transform=`translate(${x*42}px,${y*42}px)`};
- el.addEventListener('pointerdown',e=>{sid=e.pointerId;el.setPointerCapture(sid);mv(e)});
- el.addEventListener('pointermove',e=>{if(e.pointerId===sid)mv(e)});
- const up=e=>{if(e.pointerId===sid){sid=null;stick.x=stick.y=0;kn.style.transform=''}};
- el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+// Palanca flotante: la base solo se coloca al iniciar el contacto.
+function bindFloatingFlightStick(surface,base,knob,axis,canPilot,viewportWidth,enableTouch){
+ let pointer=null,ox=0,oy=0;
+ const radius=70,knobTravel=42;
+ function reset(){
+  const id=pointer;pointer=null;axis.x=axis.y=0;
+  base.classList.remove('active');knob.style.transform='';
+  if(id!==null&&surface.hasPointerCapture(id))surface.releasePointerCapture(id)
+ }
+ surface.addEventListener('pointerdown',e=>{
+  if((e.pointerType!=='touch'&&e.pointerType!=='pen')||!canPilot())return;
+  enableTouch();
+  if(pointer!==null||e.clientX>=viewportWidth()/2)return;
+  pointer=e.pointerId;ox=e.clientX;oy=e.clientY;
+  surface.setPointerCapture(pointer);
+  axis.x=axis.y=0;knob.style.transform='';
+  base.style.left=ox+'px';base.style.top=oy+'px';base.classList.add('active')
+ });
+ surface.addEventListener('pointermove',e=>{
+  if(e.pointerId!==pointer)return;
+  if(!canPilot()){reset();return}
+  const dx=e.clientX-ox,dy=e.clientY-oy,len=Math.max(radius,Math.hypot(dx,dy));
+  axis.x=dx/len;axis.y=dy/len;
+  knob.style.transform='translate('+axis.x*knobTravel+'px,'+axis.y*knobTravel+'px)'
+ });
+ const finish=e=>{if(e.pointerId===pointer)reset()};
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(type,finish);
+ return reset
+}
+const clearFlightStick=bindFloatingFlightStick(mouseSurface,$('stick'),$('knob'),stick,mouseCanPilot,W,
+ ()=>document.documentElement.classList.add('coarse'));
+function clearTouchControls(){clearFlightStick();fireHeld=boostHeld=zoomTouch=false}
+for(const type of ['blur','resize','pagehide'])addEventListener(type,clearTouchControls);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTouchControls()});
+{
  const hold=(id,fn)=>{const b=$(id);b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);fn(true)});for(const ev of['pointerup','pointercancel'])b.addEventListener(ev,()=>fn(false))};
  hold('bFire',v=>fireHeld=v);hold('bBoost',v=>boostHeld=v);
  $('bRoll').addEventListener('pointerdown',()=>{if(P.alive)doRoll(P,stick.x<0?-1:1)});
@@ -585,12 +618,12 @@ addEventListener('gamepaddisconnected',()=>say('Mando desconectado',1.5));
 let state='menu',time=180;
 function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){ac=null}}else if(ac.state==='suspended')ac.resume()}
 function resetOffline(){P=ships[0];gmode=menuMode;nPil=menuPil;ships.forEach((s,i)=>{s.bot=ROSTER[i].bot;s.remote=false;s.n=ROSTER[i].n;setShipType(s,i?BOTSHIP[i]:myShip)});setupRoster()}
-function begin(){clearMouse();inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
+function begin(){clearMouse();clearTouchControls();inv=$('inv').checked;for(const b of bullets)scene.remove(b.m);bullets.length=0;for(const M of missiles)scene.remove(M.m);missiles.length=0;while(mines.length)removeMine(mines[0].id,false);state='play';
  $('overlay').classList.add('off');$('hud').classList.add('on');
  camera.position.copy(P.pos).addScaledVector(P.f,-20).y+=6;camLook.copy(P.pos).addScaledVector(P.f,30);camHold=null;camBack=0}
 function start(){initAudio();resetOffline();for(const s of ships){s.k=0;s.d=0;s.alive=false;s.streak=0;s.g.visible=false}for(const s of ships)if(s.on)spawn(s);
  time=180;begin();say('¡A volar!',1.5)}
-function showMenu(msg){online=false;botSet=new Set();if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}state='menu';resetOffline();
+function showMenu(msg){clearTouchControls();online=false;botSet=new Set();if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}state='menu';resetOffline();
  for(const s of ships){s.alive=false;s.g.visible=false}for(const s of ships)if(s.bot&&s.on)spawn(s);
  $('ttl').textContent='Escuadrón Cometa';$('sub').textContent=msg;$('res').innerHTML='';$('menu').hidden=false;
  $('overlay').classList.remove('off');$('hud').classList.remove('on')}
@@ -645,7 +678,7 @@ function syncBots(){for(const s of ships){if(s===P)continue;const mine=botSet.ha
 function applyRound(m){const r=m.round||m;roundState=r.state;time=r.time;
  if(r.map!=null&&r.map!==mapIdx){buildMap(r.map);renderMaps();if(P.alive&&!r.fresh)spawn(P)}
  if(r.fresh){for(const s of ships){s.k=0;s.d=0;s.streak=0}spawn(P);for(const b of ships)if(b.bot&&!b.remote&&b.on)spawn(b);say('Mapa: '+MAPS[mapIdx].n,2.5)}
- if(r.state==='over'){if(r.results){const top=r.results[0];
+ if(r.state==='over'){clearTouchControls();if(r.results){const top=r.results[0];
    if(gmode==='teams'){const t=[0,1].map(x=>r.results.filter(p=>p.team===x).reduce((a,p)=>a+p.k,0)),w=t[0]===t[1]?-1:t[0]>t[1]?0:1;$('ttl').textContent=w<0?'Empate '+t[0]+' a '+t[1]:w===P.team?'¡Tu equipo gana! '+t[w]+' a '+t[1-w]:'Gana el equipo '+TEAMN[w]+' '+t[w]+' a '+t[1-w]}
    else $('ttl').textContent=top&&top.id===myId?'¡Ganaste!':(top?top.name+' gana':'Fin de la ronda');
    $('res').innerHTML=r.results.map(p=>`<div><span style="color:${ships[p.id].css}">${esc(p.name)}</span><b>${p.k} derribos · ${p.d} caídas</b></div>`).join('');
@@ -654,7 +687,7 @@ function applyRound(m){const r=m.round||m;roundState=r.state;time=r.time;
  else if(!$('overlay').classList.contains('off')&&online)$('overlay').classList.add('off')}
 function remoteUpdate(s,dt){s.np.addScaledVector(s.f,s.speed*dt);s.pos.lerp(s.np,1-Math.exp(-dt*10));s.g.quaternion.slerp(s.nq,1-Math.exp(-dt*14));
  s.v.rotation.z+=wrapA(s.nz-s.v.rotation.z)*Math.min(1,dt*14);if(s.roll>0)s.roll-=dt}
-function end(){state='over';const order=ships.filter(s=>s.on).sort((a,b)=>b.k-a.k||a.d-b.d);
+function end(){clearTouchControls();state='over';const order=ships.filter(s=>s.on).sort((a,b)=>b.k-a.k||a.d-b.d);
  if(gmode==='teams'){const a=teamK(0),b=teamK(1);$('ttl').textContent=a===b?'Empate '+a+' a '+b:(a>b?0:1)===P.team?'¡Tu equipo gana! '+Math.max(a,b)+' a '+Math.min(a,b):'Gana el equipo '+TEAMN[a>b?0:1]+' '+Math.max(a,b)+' a '+Math.min(a,b)}
  else $('ttl').textContent=order[0]===P?'¡Ganaste!':order[0].n+' gana';
  $('sub').textContent='Resultado de la batalla';
