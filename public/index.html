@@ -105,7 +105,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <h1 id="ttl">Escuadrón Cometa</h1>
   <p id="sub">Batalla aérea todos contra todos. Contra bots o con amigos en línea. Gana quien llegue a 10 derribos o lleve más al terminar los 3 minutos.</p>
   <div id="res"></div>
-  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: apuntar · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
+  <div class="keys"><kbd>W A S D</kbd> o flechas: volar · <kbd>Mouse</kbd>: apuntar y virar (al centro, vuelo recto) · <kbd>Clic izquierdo</kbd> o <kbd>Espacio</kbd>: disparar · <kbd>Shift</kbd>: turbo · <kbd>C</kbd>: freno · <kbd>F</kbd>: arma especial · <kbd>R</kbd> (mantener): zoom · <kbd>T</kbd>: cámara fija en enemigo · <kbd>V</kbd>: cambiar vista (normal, lejos, cabina) · <kbd>Q</kbd>/<kbd>E</kbd>: inclinar (doble toque: giro evasivo) · <kbd>Z</kbd>: loop · <kbd>X</kbd>: media vuelta</div>
   <div class="keys">Mando: stick izquierdo vuela · <kbd>✕</kbd> dispara · <kbd>R1</kbd> turbo · <kbd>L1</kbd> freno · <kbd>○</kbd> arma especial · <kbd>L2</kbd>/<kbd>R2</kbd> inclinar (doble toque: giro evasivo) · <kbd>△</kbd> loop · <kbd>□</kbd> media vuelta · cruceta <kbd>↑</kbd> zoom · <kbd>↓</kbd> cámara fija en enemigo · <kbd>Create</kbd> cambiar vista · <kbd>L1</kbd><kbd>R1</kbd> cambia la nave · <kbd>←</kbd><kbd>→</kbd> cambia el mapa · <kbd>✕</kbd> u <kbd>Options</kbd> para empezar</div>
   <p class="small" style="margin:0 0 6px">El giro evasivo rebota disparos. El loop te pone detrás de quien te persigue y la media vuelta te regresa en sentido contrario; cada uno gasta un tercio del turbo. Inclinarte cierra las curvas y frenar las cierra todavía más. Recoge esferas: verde repara, amarilla láser triple, roja misiles, azul turbo infinito, morada camuflaje y naranja minas. También hay escudo (celeste), disparo rápido (rosa) y daño doble (rojo). El escudo no se repara solo: busca la esfera verde. El giro evasivo tarda 3.5 s en recargar y el loop o la media vuelta, 5 s. Los asteroides se pueden destruir.</p>
   <label><input type="checkbox" id="inv"> Invertir eje vertical (estilo avión)</label><br>
@@ -535,6 +535,14 @@ addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')clearMouse()},true
 mouseSurface.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')clearMouse()});
 addEventListener('blur',clearMouse);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMouse()});
+// Alejar el cursor del centro vira la nave; cerca del centro deja de virar.
+function mouseSteer(x,y,width,height){
+ const h=width>0?clamp(x*2/width-1):0,v=height>0?clamp(1-y*2/height):0;
+ const m=Math.hypot(h,v),dead=.085;
+ if(m<=dead)return {yaw:0,pitch:0};
+ const gain=.85*Math.pow(Math.min(1,(m-dead)/(.82-dead)),1.35)/m;
+ return {yaw:h*gain,pitch:v*gain}
+}
 function mouseShotDir(){
  const rect=mouseSurface.getBoundingClientRect();
  if(!rect.width||!rect.height)return P.f.clone();
@@ -721,11 +729,14 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   zoomHeld=!!(keys.r||gpDown(12)||zoomTouch);
   if(gp){if(gpTap(13))toggleTcam();if(gpTap(8))cycleView();if(gpTap(6))tapTilt(-1);if(gpTap(7))tapTilt(1);if(gpTap(1))useSpecial(P);if(gpTap(3))startMan(P,'loop');if(gpTap(2))startMan(P,'uturn')}
   const trig=i=>gp&&gp.buttons[i]?gp.buttons[i].value:0,tilt=clamp(trig(7)-trig(6)+K('e')-K('q'));
-  const yi=K('d')+K('arrowright')-K('a')-K('arrowleft')+stick.x+gx;let pi=K('w')+K('arrowup')-K('s')-K('arrowdown')-stick.y-gy;if(inv)pi=-pi;
-  const yc=clamp(yi),tight=yc*tilt>0?1+Math.abs(tilt)*1.1:1;
-  if(!P.man)steer(P,yc*tight,clamp(pi),dt,1.9*ST(P).agi*(zoomHeld?.6:1),tilt*1.35+yc*.45*(1-Math.abs(tilt)));
-  moveShip(P,dt,boostHeld||keys.shift||gpDown(5),keys.c||keys.control||gpDown(4));
   if(mouse.active&&!mouse.held&&(gx||gy||gpDown(0)))clearMouse();
+  const mouseFlight=mouse.active&&mouseCanAim()?mouseSteer(mouse.x,mouse.y,W(),H()):null;
+  const yi=K('d')+K('arrowright')-K('a')-K('arrowleft')+stick.x+gx;
+  const pi=K('w')+K('arrowup')-K('s')-K('arrowdown')-stick.y-gy;
+  const yc=clamp(yi||(mouseFlight?.yaw??0)),pc=clamp((inv?-pi:pi)||(mouseFlight?.pitch??0));
+  const tight=yc*tilt>0?1+Math.abs(tilt)*1.1:1;
+  if(!P.man)steer(P,yc*tight,pc,dt,1.9*ST(P).agi*(zoomHeld?.6:1),tilt*1.35+yc*.45*(1-Math.abs(tilt)));
+  moveShip(P,dt,boostHeld||keys.shift||gpDown(5),keys.c||keys.control||gpDown(4));
   lock=lockTarget();markSend-=dt;if(lock){lock.markT=4;if(lock!==lastLock)sfx('lock',P);if(online&&gmode==='teams'&&(lock!==lastLock||markSend<=0)){markSend=1.5;nsend({t:'mark',v:lock.i})}}lastLock=lock;
   const mouseAim=mouse.active&&mouseCanAim();
   const mouseFire=mouseAim&&(mouse.held||mouse.queued);
