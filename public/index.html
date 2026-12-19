@@ -12,7 +12,7 @@
 :root{color-scheme:dark;--bg:#0b0a24;--ink:#eaf6ff;--cy:#2ee6d6;--or:#ff7a2f;--dim:#9aa0d0}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 'Chakra Petch',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0}canvas{display:block}
+#game{position:fixed;inset:0}canvas{display:block}.mouse-piloting #game canvas{cursor:none}
 #hud{display:none}#hud.on{display:block}
 .hud{position:fixed;pointer-events:none;z-index:2}
 #tl{top:max(12px,env(safe-area-inset-top));left:12px;width:min(200px,40vw)}
@@ -517,21 +517,34 @@ const K=k=>keys[k]?1:0;
 const mouse={active:false,held:false,queued:false,x:0,y:0};
 const mouseSurface=renderer.domElement;
 const mouseCanPilot=()=>state==='play'&&P.alive&&$('overlay').classList.contains('off');
-function clearMouse(){mouse.active=mouse.held=mouse.queued=false}
+function clearMouse(){
+ mouse.active=mouse.held=mouse.queued=false;
+ document.documentElement.classList.remove('mouse-piloting')
+}
 function trackMouse(e){
  if(e.pointerType!=='mouse'||!mouseCanPilot())return false;
+ if(!mouse.active)document.documentElement.classList.add('mouse-piloting');
  mouse.active=true;mouse.x=e.clientX;mouse.y=e.clientY;return true
 }
-mouseSurface.addEventListener('pointermove',e=>{if(trackMouse(e)&&!(e.buttons&1))mouse.held=false});
-mouseSurface.addEventListener('pointerdown',e=>{
- if(e.button!==0||!trackMouse(e))return;
- e.preventDefault();mouse.held=mouse.queued=true
+mouseSurface.addEventListener('pointermove',e=>{
+ if(!trackMouse(e))return;
+ if(!(e.buttons&1))mouse.held=false;
+ else if(e.button===0&&!mouse.held)mouse.held=mouse.queued=true
 });
-addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&e.button===0)mouse.held=false});
+mouseSurface.addEventListener('pointerdown',e=>{
+ if(e.button===0&&trackMouse(e))mouse.held=mouse.queued=true
+});
+addEventListener('pointerup',e=>{if(e.pointerType==='mouse'&&!(e.buttons&1))mouse.held=false},true);
+// Los botones combinados no generan pointerup hasta soltar el último.
+addEventListener('mouseup',e=>{if(e.button===0)mouse.held=false},true);
 addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')clearMouse()});
 addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')clearMouse()},true);
 mouseSurface.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')clearMouse()});
-addEventListener('blur',clearMouse);
+mouseSurface.addEventListener('contextmenu',e=>{
+ if(mouse.active&&mouseCanPilot()&&(!e.pointerType||e.pointerType==='mouse'))e.preventDefault()
+});
+for(const ev of ['blur','resize'])addEventListener(ev,clearMouse);
+addEventListener('keydown',e=>{if(e.key==='Escape')clearMouse()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMouse()});
 // Alejar el cursor del centro vira la nave; cerca del centro deja de virar.
 function mouseSteer(x,y,width,height){
@@ -562,6 +575,7 @@ let gp=null;const gpPrev=[];
 const dz=v=>Math.abs(v)<.15?0:(v-Math.sign(v)*.15)/.85;
 const gpDown=i=>!!(gp&&gp.buttons[i]&&(gp.buttons[i].pressed||gp.buttons[i].value>.25));
 const gpTap=i=>gpDown(i)&&!gpPrev[i];
+const mouseTakeoverButtons=[0,1,2,3,4,5,6,7,8,12,13];
 function readPad(){gp=null;const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected){gp=p;break}}
 function rumble(ms,str){try{const a=gp&&gp.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{duration:ms,strongMagnitude:str,weakMagnitude:str*.7}).catch(()=>{})}catch(e){}}
 addEventListener('gamepadconnected',e=>say('Mando conectado',1.5));
@@ -706,7 +720,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   zoomHeld=!!(keys.r||gpDown(12)||zoomTouch);
   if(gp){if(gpTap(13))toggleTcam();if(gpTap(8))cycleView();if(gpTap(6))tapTilt(-1);if(gpTap(7))tapTilt(1);if(gpTap(1))useSpecial(P);if(gpTap(3))startMan(P,'loop');if(gpTap(2))startMan(P,'uturn')}
   const trig=i=>gp&&gp.buttons[i]?gp.buttons[i].value:0,tilt=clamp(trig(7)-trig(6)+K('e')-K('q'));
-  if(mouse.active&&!mouse.held&&(gx||gy||gpDown(0)))clearMouse();
+  if(mouse.active&&(gx||gy||mouseTakeoverButtons.some(gpDown)))clearMouse();
   const mouseFlight=mouse.active&&mouseCanPilot()?mouseSteer(mouse.x,mouse.y,W(),H()):null;
   const yi=K('d')+K('arrowright')-K('a')-K('arrowleft')+stick.x+gx;
   const pi=K('w')+K('arrowup')-K('s')-K('arrowdown')-stick.y-gy;
